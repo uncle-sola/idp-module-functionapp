@@ -1,0 +1,6 @@
+# Only the module itself: the tests and examples are short-lived and loosened so they can be deleted
+framework:
+  - terraform
+skip-path:
+  - tests
+  - examples
