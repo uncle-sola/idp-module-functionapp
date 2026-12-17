@@ -1,0 +1,52 @@
+name: Module CI
+
+# Checks every pull request: scans, the docs in README.md, the scripts and the plan tests. Nothing
+# here needs Azure access.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: module-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Check Shell Scripts
+        run: shellcheck scripts/*.sh
+
+      - name: Check README.md Is Up to Date
+        run: |
+          docker run --rm --volume "$PWD:/module" quay.io/terraform-docs/terraform-docs:0.20.0 --output-check /module \
+            || { echo "::error::Run ./scripts/tf.sh docs and commit README.md."; exit 1; }
+
+      - name: Run tfsec
+        env:
+          TFSEC_VERSION: v1.28.14
+          TFSEC_SHA256: a32d0799bbefababaa4fcd814da9f4d251cd932789590b99d1d5fcb89ace6f68
+        run: |
+          # Pinned and checked, because tfsec's own install script sometimes can't find the latest version
+          curl --silent --show-error --fail --location --retry 3 --output "$RUNNER_TEMP/tfsec" \
+            "https://github.com/aquasecurity/tfsec/releases/download/$TFSEC_VERSION/tfsec-linux-amd64"
+          echo "$TFSEC_SHA256  $RUNNER_TEMP/tfsec" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/tfsec"
+          "$RUNNER_TEMP/tfsec" .
+
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: .
+          config_file: .checkov.yaml
+
+  tests:
+    uses: uncle-sola/shared-workflows/.github/workflows/terraform-module-test.yml@main
