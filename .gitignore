@@ -1,0 +1,15 @@
+.terraform/
+
+*.tfstate
+*.tfstate.*
+*.DS_Store
+.env
+crash.log
+.env.ps1
+
+# Saved plans from scripts/tf.sh plan and destroy-non-protected
+tfplan
+tfplan-destroy
+
+# A library module does not pin provider versions; whoever calls it does
+.terraform.lock.hcl
